@@ -1,77 +1,103 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Red Light Talk - Bright Light</title>
+<title>Red Light Talk</title>
 <style>
-body{background:#000;color:#fff;font-family:Arial;text-align:center;margin:0;padding:10px}
-h1{margin:5px} p{color:#ccc}
-#box{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
-video,canvas{width:48%;max-width:400px;border-radius:10px;background:#222}
-button{background:#ff2222;color:#fff;border:none;padding:15px 30px;font-size:18px;border-radius:10px;margin:10px}
-#msg{background:#222;padding:12px;border-radius:8px;text-align:left;margin-top:10px;min-height:60px;font-size:20px}
-#status{color:yellow;font-weight:bold;font-size:18px}
-#count{font-size:50px;color:#ff2222;font-weight:bold}
+  body{font-family:Arial;text-align:center;background:#111;color:white;padding:15px}
+  video,canvas{width:100%;max-width:600px;border-radius:10px;border:1px solid #333}
+  #chat{background:#222;text-align:left;padding:15px;height:200px;overflow:auto;border-radius:10px;margin-top:10px;font-size:20px}
+  button{background:red;color:white;border:none;padding:12px 25px;font-size:17px;border-radius:8px;margin-top:10px}
+  #msg{font-size:28px;color:yellow;margin:10px;font-weight:bold}
 </style>
 </head>
 <body>
-<h1>Red Light Talk</h1>
-<p>10x Sensitive - Works in BRIGHT Light - BACK Camera</p>
-<div id="box"><video id="v" autoplay playsinline muted></video><canvas id="c"></canvas></div>
-<button onclick="start()">Start BACK Camera</button>
-<div id="status">Camera OFF</div>
-<div id="count">0</div>
-<div id="msg">Waiting for red light...</div>
+
+<h2>Red Light Talk</h2>
+<p>Point BACK camera at red laser light - 10x Sensitive - Bright Light</p>
+
+<video id="video" autoplay playsinline muted></video>
+<canvas id="canvas"></canvas>
+
+<div id="msg">Press Start Camera...</div>
+<div id="chat">Waiting for red light...</div>
+<button onclick="startCamera()">Start BACK Camera</button>
+
 <script>
-let video=document.getElementById('v'),canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),msg=document.getElementById('msg'),status=document.getElementById('status'),countEl=document.getElementById('count');
-let phrases=["Hello","How are you","What are you doing","Book","Ball","Camera","Marker","Bottle","Remote"];
-let index=0,lastTime=0,wasRed=false;
-async function start(){
-try{
-let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
-video.srcObject=s;
-}catch(e){
-let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
-video.srcObject=s;
+let video = document.getElementById('video');
+let canvas = document.getElementById('canvas');
+let ctx = canvas.getContext('2d');
+let chat = document.getElementById('chat');
+let msgBox = document.getElementById('msg');
+
+let words = ["Hello","How are you","What are you doing","Book","Ball","Camera","Marker","Bottle","Remote"];
+let count = 0;
+let lastY = -1;
+let lastTime = 0;
+
+async function startCamera(){
+  try{
+    // BACK CAMERA + HD
+    let stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    video.srcObject = stream;
+  }catch(e){
+    let stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+    video.srcObject = stream;
+  }
+  msgBox.innerHTML = "Camera ON - Show Red Light";
+  track();
 }
-status.innerText="Camera ON - 10x Sensitive - Bright Light Mode";
-detect();
+
+function track(){
+  requestAnimationFrame(track);
+  if(video.videoWidth==0) return;
+
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  ctx.drawImage(video,0,0);
+
+  let data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+  let sumY=0, sumX=0, countRed=0;
+
+  for(let i=0;i<data.length;i+=4){
+    let r=data[i], g=data[i+1], b=data[i+2];
+    // 10x SENSITIVE + BRIGHT LIGHT: Red must dominate, not just be bright
+    if(r>100 && r>g+40 && r>b+40 && r>g*1.4 && r>b*1.4){
+      let pixel = i/4;
+      let x = pixel % canvas.width;
+      let y = Math.floor(pixel / canvas.width);
+      sumY+=y; sumX+=x; countRed++;
+    }
+  }
+
+  if(countRed>5){ // Was 20, now 5 = 10x sensitive!
+    let avgY = sumY/countRed;
+    let avgX = sumX/countRed;
+
+    // draw circle on laser
+    ctx.strokeStyle='lime';
+    ctx.lineWidth=4;
+    ctx.beginPath();
+    ctx.arc(avgX, avgY, 20, 0, 2*Math.PI);
+    ctx.stroke();
+
+    let now = Date.now();
+    // If light MOVED up/down a lot, show next word
+    if(lastY != -1 && Math.abs(avgY - lastY) > 30 && now - lastTime > 1000){
+      lastTime = now;
+      let word = words[count % words.length];
+      count++;
+      msgBox.innerHTML = "Move " + count + " : " + word;
+      chat.innerHTML = "🔴 " + word + "<br>" + chat.innerHTML;
+      // SPEAK the word
+      speechSynthesis.cancel();
+      speechSynthesis.speak(new SpeechSynthesisUtterance(word));
+    }
+    lastY = avgY;
+  }
 }
-function detect(){
-if(video.readyState===4){
-canvas.width=video.videoWidth; canvas.height=video.videoHeight;
-ctx.drawImage(video,0,0);
-let d=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-let redPixels=0, maxRedRatio=0;
-for(let i=0;i<d.length;i+=4){
-let r=d[i],g=d[i+1],b=d[i+2];
-// 10x SENSITIVE + BRIGHT LIGHT LOGIC:
-// 1. Red must be MUCH bigger than green/blue (works even in bright white light)
-// 2. Red must be bright (laser is intense)
-if(r>100 && r>g+40 && r>b+40 && r> g*1.4 && r> b*1.4){
-redPixels++;
-let ratio=r/(g+b+1);
-if(ratio>maxRedRatio) maxRedRatio=ratio;
-}
-}
-let isRed = redPixels>5; // Only 5 pixels needed! 10x sensitive!
-msg.innerHTML="Red Pixels: "+redPixels+" | Ratio: "+maxRedRatio.toFixed(2)+"<br>Next: "+phrases[index];
-if(isRed && !wasRed){
-let now=Date.now();
-if(now-lastTime>800){
-lastTime=now;
-let word=phrases[index];
-countEl.innerText=(index+1);
-msg.innerHTML="✅ DETECTED #"+(index+1)+"<br><b>"+word+"</b><br>Pixels: "+redPixels;
-speak(word);
-index=(index+1)%phrases.length;
-}
-}
-wasRed=isRed;
-}
-requestAnimationFrame(detect);
-}
-function speak(t){ speechSynthesis.cancel(); let u=new SpeechSynthesisUtterance(t); speechSynthesis.speak(u); }
 </script>
+
 </body>
 </html>
