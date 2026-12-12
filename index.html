@@ -10,19 +10,21 @@
   #chat{background:#222;text-align:left;padding:15px;height:200px;overflow:auto;border-radius:10px;margin-top:10px;font-size:20px}
   button{background:red;color:white;border:none;padding:12px 25px;font-size:17px;border-radius:8px;margin-top:10px}
   #msg{font-size:28px;color:yellow;margin:10px;font-weight:bold}
+  #debug{font-size:16px;color:lime}
 </style>
 </head>
 <body>
 
 <h2>Red Light Talk</h2>
-<p>Point camera at red laser light</p>
+<p>Point BACK camera at red laser light</p>
 
-<video id="video" autoplay playsinline></video>
+<video id="video" autoplay playsinline muted></video>
 <canvas id="canvas"></canvas>
 
 <div id="msg">Press Start Camera...</div>
+<div id="debug">Red pixels: 0</div>
 <div id="chat">Waiting for red light...</div>
-<button onclick="startCamera()">Start Camera</button>
+<button onclick="startCamera()">Start BACK Camera</button>
 
 <script>
 let video = document.getElementById('video');
@@ -30,10 +32,12 @@ let canvas = document.getElementById('canvas');
 let ctx = canvas.getContext('2d');
 let chat = document.getElementById('chat');
 let msgBox = document.getElementById('msg');
+let debug = document.getElementById('debug');
 
-let words = ["Hello","How are you","What are you doing","Book","Ball","Camera","Marker"];
+let words = ["Hello","How are you","What are you doing","Book","Ball","Camera","Marker","Bottle","Remote"];
 let count = 0;
 let lastY = -1;
+let lastX = -1;
 let lastTime = 0;
 
 async function startCamera(){
@@ -56,7 +60,8 @@ function track(){
 
   for(let i=0;i<data.length;i+=4){
     let r=data[i], g=data[i+1], b=data[i+2];
-    if(r>150 && g<100 && b<100){
+    // For TINY dot in your screenshot - much easier to detect
+    if(r>90 && r>g+20 && r>b+20){
       let pixel = i/4;
       let x = pixel % canvas.width;
       let y = Math.floor(pixel / canvas.width);
@@ -64,27 +69,32 @@ function track(){
     }
   }
 
-  if(countRed>20){
+  debug.innerHTML = "Red pixels: " + countRed + " | Move to trigger";
+
+  if(countRed>3){ // Was 20, now 3 - for your tiny dot!
     let avgY = sumY/countRed;
     let avgX = sumX/countRed;
 
-    // draw circle on laser
     ctx.strokeStyle='lime';
     ctx.lineWidth=4;
     ctx.beginPath();
-    ctx.arc(avgX, avgY, 20, 0, 2*Math.PI);
+    ctx.arc(avgX, avgY, 25, 0, 2*Math.PI);
     ctx.stroke();
 
     let now = Date.now();
-    // If light MOVED up/down a lot, show next word
-    if(lastY != -1 && Math.abs(avgY - lastY) > 30 && now - lastTime > 1500){
+    // Move only 15 pixels now (was 30) - easier!
+    let moved = Math.abs(avgY - lastY) + Math.abs(avgX - lastX);
+    if(lastY != -1 && moved > 15 && now - lastTime > 1000){
       lastTime = now;
       let word = words[count % words.length];
       count++;
       msgBox.innerHTML = "Move " + count + " : " + word;
       chat.innerHTML = "🔴 " + word + "<br>" + chat.innerHTML;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(new SpeechSynthesisUtterance(word));
     }
     lastY = avgY;
+    lastX = avgX;
   }
 }
 </script>
