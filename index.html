@@ -34,7 +34,8 @@ let chat = document.getElementById('chat');
 let msgBox = document.getElementById('msg');
 let debug = document.getElementById('debug');
 
-let words = ["Hello","How are you","What are you doing","Book","Ball","Camera","Marker","Bottle","Remote"];
+// 28 WORDS - Mama Papa REMOVED!
+let words = ["Hello","How are you","What are you doing","Book","Ball","Camera","Marker","Bottle","Remote","Water","Food","Teacher","School","Home","Phone","Fan","Light","Door","Window","Chair","Table","Pen","Copy","Bag","Shoes","Apple","Mango","Thank You"];
 let count = 0;
 let lastY = -1;
 let lastX = -1;
@@ -56,12 +57,9 @@ function track(){
   ctx.drawImage(video,0,0);
 
   let data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
-  // PASS 1: Find the BRIGHTEST pure-red pixel - that's the laser
   let bestScore = 0, bestX=0, bestY=0;
   for(let i=0;i<data.length;i+=4){
     let r=data[i], g=data[i+1], b=data[i+2];
-    // LASER ONLY: Very bright + VERY saturated (r much bigger than g,b)
-    // Skin/bag: r-g is small (20-40). Laser: r-g is HUGE (80+)
     if(r>200 && r-g>80 && r-b>80){
       let score = r*2 - g - b;
       if(score>bestScore){
@@ -73,8 +71,6 @@ function track(){
     }
   }
 
-  // PASS 2: Count ONLY pixels NEAR the brightest laser dot (within 60px)
-  // This ignores bag, skin, bed far away
   let sumY=0, sumX=0, countRed=0;
   if(bestScore>0){
     for(let i=0;i<data.length;i+=4){
