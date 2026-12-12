@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Red Light Talk</title>
+<style>
+body{background:#000;color:#fff;font-family:Arial;text-align:center;margin:0;padding:10px}
+h1{margin:5px} p{color:#ccc}
+#box{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+video,canvas{width:48%;max-width:400px;border-radius:10px;background:#222}
+button{background:#ff2222;color:#fff;border:none;padding:15px 30px;font-size:18px;border-radius:10px;margin:10px}
+#msg{background:#222;padding:12px;border-radius:8px;text-align:left;margin-top:10px;min-height:40px}
+#status{color:yellow;font-weight:bold;font-size:18px}
+</style>
+</head>
+<body>
+<h1>Red Light Talk</h1>
+<p>Point BACK camera at red laser light</p>
+<div id="box"><video id="v" autoplay playsinline muted></video><canvas id="c"></canvas></div>
+<button onclick="start()">Start BACK Camera</button>
+<div id="status">Camera OFF</div>
+<div id="msg">Waiting for red light...</div>
+<script>
+let video=document.getElementById('v'),canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),msg=document.getElementById('msg'),status=document.getElementById('status');
+let lastText="",lastTime=0;
+async function start(){
+try{
+let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"}},audio:false});
+video.srcObject=s;
+}catch(e){
+let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+video.srcObject=s;
+}
+status.innerText="Camera ON - Show Red Light";
+detect();
+}
+function detect(){
+if(video.readyState===4){
+canvas.width=video.videoWidth; canvas.height=video.videoHeight;
+ctx.drawImage(video,0,0);
+let d=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+let red=0,total=0;
+for(let i=0;i<d.length;i+=4){ if(d[i]>150 && d[i+1]<80 && d[i+2]<80) red++; total++; }
+let pct=(red/total*100).toFixed(2);
+if(pct>0.05){ let now=Date.now(); if(now-lastTime>800){ lastTime=now; let letter=pct>0.5?"A":pct>0.2?"B":"C"; lastText+=letter; msg.innerHTML="Red: "+pct+"%<br>Detected: "+lastText; speak(letter); } }
+}
+requestAnimationFrame(detect);
+}
+function speak(t){ let u=new SpeechSynthesisUtterance(t); speechSynthesis.speak(u); }
+</script>
+</body>
+</html>
