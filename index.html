@@ -15,14 +15,14 @@
 <body>
 
 <h2>Red Light Talk</h2>
-<p>Point BACK camera at red laser light - 10x Sensitive - Bright Light</p>
+<p>Point camera at red laser light</p>
 
-<video id="video" autoplay playsinline muted></video>
+<video id="video" autoplay playsinline></video>
 <canvas id="canvas"></canvas>
 
 <div id="msg">Press Start Camera...</div>
 <div id="chat">Waiting for red light...</div>
-<button onclick="startCamera()">Start BACK Camera</button>
+<button onclick="startCamera()">Start Camera</button>
 
 <script>
 let video = document.getElementById('video');
@@ -31,20 +31,14 @@ let ctx = canvas.getContext('2d');
 let chat = document.getElementById('chat');
 let msgBox = document.getElementById('msg');
 
-let words = ["Hello","How are you","What are you doing","Book","Ball","Camera","Marker","Bottle","Remote"];
+let words = ["Hello","How are you","What are you doing","Book","Ball","Camera","Marker"];
 let count = 0;
 let lastY = -1;
 let lastTime = 0;
 
 async function startCamera(){
-  try{
-    // BACK CAMERA + HD
-    let stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
-    video.srcObject = stream;
-  }catch(e){
-    let stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
-    video.srcObject = stream;
-  }
+  let stream = await navigator.mediaDevices.getUserMedia({video:true});
+  video.srcObject = stream;
   msgBox.innerHTML = "Camera ON - Show Red Light";
   track();
 }
@@ -62,8 +56,7 @@ function track(){
 
   for(let i=0;i<data.length;i+=4){
     let r=data[i], g=data[i+1], b=data[i+2];
-    // 10x SENSITIVE + BRIGHT LIGHT: Red must dominate, not just be bright
-    if(r>100 && r>g+40 && r>b+40 && r>g*1.4 && r>b*1.4){
+    if(r>150 && g<100 && b<100){
       let pixel = i/4;
       let x = pixel % canvas.width;
       let y = Math.floor(pixel / canvas.width);
@@ -71,7 +64,7 @@ function track(){
     }
   }
 
-  if(countRed>5){ // Was 20, now 5 = 10x sensitive!
+  if(countRed>20){
     let avgY = sumY/countRed;
     let avgX = sumX/countRed;
 
@@ -84,15 +77,12 @@ function track(){
 
     let now = Date.now();
     // If light MOVED up/down a lot, show next word
-    if(lastY != -1 && Math.abs(avgY - lastY) > 30 && now - lastTime > 1000){
+    if(lastY != -1 && Math.abs(avgY - lastY) > 30 && now - lastTime > 1500){
       lastTime = now;
       let word = words[count % words.length];
       count++;
       msgBox.innerHTML = "Move " + count + " : " + word;
       chat.innerHTML = "🔴 " + word + "<br>" + chat.innerHTML;
-      // SPEAK the word
-      speechSynthesis.cancel();
-      speechSynthesis.speak(new SpeechSynthesisUtterance(word));
     }
     lastY = avgY;
   }
