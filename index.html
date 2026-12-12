@@ -22,7 +22,7 @@
 <canvas id="canvas"></canvas>
 
 <div id="msg">Press Start Camera...</div>
-<div id="debug">Red pixels: 0</div>
+<div id="debug">Red pixels: 0 - LASER ONLY v100</div>
 <div id="chat">Waiting for red light...</div>
 <button onclick="startCamera()">Start BACK Camera</button>
 
@@ -56,35 +56,56 @@ function track(){
   ctx.drawImage(video,0,0);
 
   let data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
-  let sumY=0, sumX=0, countRed=0;
-
+  // PASS 1: Find the BRIGHTEST pure-red pixel - that's the laser
+  let bestScore = 0, bestX=0, bestY=0;
   for(let i=0;i<data.length;i+=4){
     let r=data[i], g=data[i+1], b=data[i+2];
-    // For TINY dot in your screenshot - much easier to detect
-    if(r>90 && r>g+20 && r>b+20){
-      let pixel = i/4;
-      let x = pixel % canvas.width;
-      let y = Math.floor(pixel / canvas.width);
-      sumY+=y; sumX+=x; countRed++;
+    // LASER ONLY: Very bright + VERY saturated (r much bigger than g,b)
+    // Skin/bag: r-g is small (20-40). Laser: r-g is HUGE (80+)
+    if(r>200 && r-g>80 && r-b>80){
+      let score = r*2 - g - b;
+      if(score>bestScore){
+        bestScore=score;
+        let pixel=i/4;
+        bestX = pixel % canvas.width;
+        bestY = Math.floor(pixel / canvas.width);
+      }
     }
   }
 
-  debug.innerHTML = "Red pixels: " + countRed + " | Move to trigger";
+  // PASS 2: Count ONLY pixels NEAR the brightest laser dot (within 60px)
+  // This ignores bag, skin, bed far away
+  let sumY=0, sumX=0, countRed=0;
+  if(bestScore>0){
+    for(let i=0;i<data.length;i+=4){
+      let r=data[i], g=data[i+1], b=data[i+2];
+      if(r>180 && r-g>60 && r-b>60){
+        let pixel=i/4;
+        let x = pixel % canvas.width;
+        let y = Math.floor(pixel / canvas.width);
+        let dx = x-bestX, dy = y-bestY;
+        if(dx*dx+dy*dy < 60*60){
+          sumY+=y; sumX+=x; countRed++;
+        }
+      }
+    }
+  }
 
-  if(countRed>3){ // Was 20, now 3 - for your tiny dot!
+  debug.innerHTML = "Laser pixels: " + countRed + " | v100";
+
+  if(countRed>1){
     let avgY = sumY/countRed;
     let avgX = sumX/countRed;
 
     ctx.strokeStyle='lime';
-    ctx.lineWidth=4;
+    ctx.lineWidth=5;
     ctx.beginPath();
-    ctx.arc(avgX, avgY, 25, 0, 2*Math.PI);
+    ctx.arc(avgX, avgY, 30, 0, 2*Math.PI);
     ctx.stroke();
 
     let now = Date.now();
-    // Move only 15 pixels now (was 30) - easier!
     let moved = Math.abs(avgY - lastY) + Math.abs(avgX - lastX);
-    if(lastY != -1 && moved > 15 && now - lastTime > 1000){
+    if(lastY != -1 && moved > 12 && now - lastTime > 800){
       lastTime = now;
       let word = words[count % words.length];
       count++;
