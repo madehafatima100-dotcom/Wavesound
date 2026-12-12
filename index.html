@@ -2,36 +2,39 @@
 <html>
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Red Light Talk</title>
+<title>Red Light Talk - Bright Light</title>
 <style>
 body{background:#000;color:#fff;font-family:Arial;text-align:center;margin:0;padding:10px}
 h1{margin:5px} p{color:#ccc}
 #box{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
 video,canvas{width:48%;max-width:400px;border-radius:10px;background:#222}
 button{background:#ff2222;color:#fff;border:none;padding:15px 30px;font-size:18px;border-radius:10px;margin:10px}
-#msg{background:#222;padding:12px;border-radius:8px;text-align:left;margin-top:10px;min-height:40px}
+#msg{background:#222;padding:12px;border-radius:8px;text-align:left;margin-top:10px;min-height:60px;font-size:20px}
 #status{color:yellow;font-weight:bold;font-size:18px}
+#count{font-size:50px;color:#ff2222;font-weight:bold}
 </style>
 </head>
 <body>
 <h1>Red Light Talk</h1>
-<p>Point BACK camera at red laser light</p>
+<p>10x Sensitive - Works in BRIGHT Light - BACK Camera</p>
 <div id="box"><video id="v" autoplay playsinline muted></video><canvas id="c"></canvas></div>
 <button onclick="start()">Start BACK Camera</button>
 <div id="status">Camera OFF</div>
+<div id="count">0</div>
 <div id="msg">Waiting for red light...</div>
 <script>
-let video=document.getElementById('v'),canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),msg=document.getElementById('msg'),status=document.getElementById('status');
-let lastText="",lastTime=0;
+let video=document.getElementById('v'),canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),msg=document.getElementById('msg'),status=document.getElementById('status'),countEl=document.getElementById('count');
+let phrases=["Hello","How are you","What are you doing","Book","Ball","Camera","Marker","Bottle","Remote"];
+let index=0,lastTime=0,wasRed=false;
 async function start(){
 try{
-let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"}},audio:false});
+let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
 video.srcObject=s;
 }catch(e){
 let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
 video.srcObject=s;
 }
-status.innerText="Camera ON - Show Red Light";
+status.innerText="Camera ON - 10x Sensitive - Bright Light Mode";
 detect();
 }
 function detect(){
@@ -39,14 +42,36 @@ if(video.readyState===4){
 canvas.width=video.videoWidth; canvas.height=video.videoHeight;
 ctx.drawImage(video,0,0);
 let d=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-let red=0,total=0;
-for(let i=0;i<d.length;i+=4){ if(d[i]>150 && d[i+1]<80 && d[i+2]<80) red++; total++; }
-let pct=(red/total*100).toFixed(2);
-if(pct>0.05){ let now=Date.now(); if(now-lastTime>800){ lastTime=now; let letter=pct>0.5?"A":pct>0.2?"B":"C"; lastText+=letter; msg.innerHTML="Red: "+pct+"%<br>Detected: "+lastText; speak(letter); } }
+let redPixels=0, maxRedRatio=0;
+for(let i=0;i<d.length;i+=4){
+let r=d[i],g=d[i+1],b=d[i+2];
+// 10x SENSITIVE + BRIGHT LIGHT LOGIC:
+// 1. Red must be MUCH bigger than green/blue (works even in bright white light)
+// 2. Red must be bright (laser is intense)
+if(r>100 && r>g+40 && r>b+40 && r> g*1.4 && r> b*1.4){
+redPixels++;
+let ratio=r/(g+b+1);
+if(ratio>maxRedRatio) maxRedRatio=ratio;
+}
+}
+let isRed = redPixels>5; // Only 5 pixels needed! 10x sensitive!
+msg.innerHTML="Red Pixels: "+redPixels+" | Ratio: "+maxRedRatio.toFixed(2)+"<br>Next: "+phrases[index];
+if(isRed && !wasRed){
+let now=Date.now();
+if(now-lastTime>800){
+lastTime=now;
+let word=phrases[index];
+countEl.innerText=(index+1);
+msg.innerHTML="✅ DETECTED #"+(index+1)+"<br><b>"+word+"</b><br>Pixels: "+redPixels;
+speak(word);
+index=(index+1)%phrases.length;
+}
+}
+wasRed=isRed;
 }
 requestAnimationFrame(detect);
 }
-function speak(t){ let u=new SpeechSynthesisUtterance(t); speechSynthesis.speak(u); }
+function speak(t){ speechSynthesis.cancel(); let u=new SpeechSynthesisUtterance(t); speechSynthesis.speak(u); }
 </script>
 </body>
 </html>
